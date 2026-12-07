@@ -63,3 +63,30 @@ export interface HourlySeries {
   wind: number[];
   monthKey: number[]; // año × 12 + mes, para agrupar por mes calendario
 }
+export interface UsgsFeature {
+  id: string;
+  properties: {
+    mag: number | null;
+    place: string | null;
+    time: number; // milisegundos desde 1970
+    url: string;
+    tsunami: number; // 0 o 1
+  };
+  geometry: { coordinates: [number, number, number] }; // longitud, latitud, profundidad (km)
+}
+
+export interface UsgsResponse {
+  features: UsgsFeature[];
+}
+
+export interface Quake {
+  id: string;
+  mag: number;
+  place: string;
+  time: number;
+  url: string;
+  lat: number;
+  lon: number;
+  depthKm: number;
+  tsunami: boolean;
+}

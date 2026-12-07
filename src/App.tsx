@@ -7,6 +7,11 @@ import { EnergyPanel } from "./EnergyPanel";
 import { useDebouncedValue } from "./useDebouncedValue";
 import type { City } from "./types";
 import { ClimatologyPanel } from "./ClimatologyPanel";
+import { lazy, Suspense } from "react";
+
+const QuakePanel = lazy(() =>
+  import("./QuakePanel").then((m) => ({ default: m.QuakePanel })),
+);
 
 const DEFAULT_CITY: City = {
   name: "Toronto",
@@ -106,10 +111,14 @@ export default function App() {
       city={city}
       tilt={debouncedTilt}
       />
+      <Suspense fallback={<p>Cargando mapa…</p>}>
+      <QuakePanel city={city} />
+     </Suspense>
      <footer style={{ fontSize: 13, color: "#555", margin: "32px 0" }}>
      Datos meteorológicos de{" "}
      <a href="https://open-meteo.com/">Open-Meteo.com</a> (licencia CC BY 4.0), con
       reanálisis ERA5 de Copernicus/ECMWF. Estimaciones simplificadas con fines educativos.
+      Sismos: USGS Earthquake Hazards Program. Mapa base: contribuidores de OpenStreetMap.
      </footer>
     </main>
   );
