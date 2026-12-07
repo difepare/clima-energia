@@ -90,3 +90,16 @@ export interface Quake {
   depthKm: number;
   tsunami: boolean;
 }
+export interface RadiationResponse {
+  hourly: {
+    time: string[];
+    shortwave_radiation: (number | null)[];
+  };
+}
+
+export interface RadiationPair {
+  time: string;
+  hour: string;
+  model: number; // W/m², del pronóstico
+  satellite: number; // W/m², derivada de satélite
+}

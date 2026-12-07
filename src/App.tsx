@@ -8,7 +8,7 @@ import { useDebouncedValue } from "./useDebouncedValue";
 import type { City } from "./types";
 import { ClimatologyPanel } from "./ClimatologyPanel";
 import { lazy, Suspense } from "react";
-
+import { ValidationPanel } from "./ValidationPanel";
 const QuakePanel = lazy(() =>
   import("./QuakePanel").then((m) => ({ default: m.QuakePanel })),
 );
@@ -112,6 +112,7 @@ export default function App() {
       tilt={debouncedTilt}
       />
       <Suspense fallback={<p>Cargando mapa…</p>}>
+      <ValidationPanel city={city} />
       <QuakePanel city={city} />
      </Suspense>
      <footer style={{ fontSize: 13, color: "#555", margin: "32px 0" }}>
