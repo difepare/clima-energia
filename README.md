@@ -4,9 +4,7 @@ Panel web para explorar el clima de cualquier ciudad de América con una pregunt
 
 Combina pronóstico en vivo, histórico de 3 años y métricas de estabilidad hora a hora.
 
-Demo: https://TU-PROYECTO.vercel.app (reemplaza con tu URL)
-
-Captura del panel (añade una captura en la carpeta docs/)
+Demo: https://clima-energia.vercel.app/
 
 Qué hace
 Clima actual y pronóstico de cualquier ciudad (temperatura, humedad, viento, radiación solar).
@@ -62,14 +60,7 @@ Stack
 
 React 19 · TypeScript · Vite · TanStack Query · Recharts · Vitest
 
-Cómo ejecutarlo
-bash
-git clone https://github.com/TU-USUARIO/clima-energia.git
-cd clima-energia
-npm install
-npm run dev
 
-Otros comandos: npm run build, npm run lint, npm test (modo vigilancia), npm run test:run (una sola ejecución).
 
 Estructura
 src/
@@ -81,6 +72,7 @@ src/
 ├── HourlyCharts.tsx     # gráficos de radiación y viento
 ├── EnergyPanel.tsx      # energía estimada del pronóstico
 └── ClimatologyPanel.tsx # estacionalidad y estabilidad con histórico
+
 Decisiones de diseño
 La lógica de cálculo vive en funciones puras, separada de los componentes, y por eso se prueba con Vitest sin red ni React.
 Las peticiones se cancelan con AbortController o con la señal de TanStack Query al cambiar de ciudad.
