@@ -43,7 +43,29 @@ export function ValidationPanel({ city }: { city: City }) {
     const peak = daylight.reduce((m, p) => Math.max(m, p.model, p.satellite), 0);
     return Math.max(100, Math.ceil(peak / 100) * 100);
   }, [daylight]);
+  const lineData = useMemo(
+  () => pairs.map((p) => ({ ...p, t: new Date(p.time).getTime() })),
+  [pairs],
+);
 
+const dayTicks = useMemo(() => {
+  if (lineData.length === 0) return [];
+  const first = new Date(lineData[0].t);
+  first.setHours(0, 0, 0, 0);
+  const last = lineData[lineData.length - 1].t;
+  const all: number[] = [];
+  for (let d = first.getTime(); d <= last; ) {
+    all.push(d);
+    const next = new Date(d);
+    next.setDate(next.getDate() + 1); // evita errores por cambio de hora
+    d = next.getTime();
+  }
+  const step = Math.ceil(all.length / 7); // máximo ~7 etiquetas
+  return all.filter((_, i) => i % step === 0);
+}, [lineData]);
+
+  const dayLabel = (t: number) =>
+  new Date(t).toLocaleDateString("es", { day: "numeric", month: "short" });
   return (
     <section style={card}>
       <h2>Modelo frente a satélite (radiación global)</h2>
@@ -78,11 +100,27 @@ export function ValidationPanel({ city }: { city: City }) {
           </ul>
 
           <ResponsiveContainer width="100%" height={280}>
-            <LineChart data={pairs}>
+                                    <LineChart data={lineData}>
               <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="hour" interval={Math.max(1, Math.floor(pairs.length / 8))} />
+              <XAxis
+                dataKey="t"
+                type="number"
+                scale="time"
+                domain={["dataMin", "dataMax"]}
+                ticks={dayTicks}
+                tickFormatter={dayLabel}
+              />
               <YAxis />
-              <Tooltip />
+              <Tooltip
+                labelFormatter={(t) =>
+                  new Date(t as number).toLocaleString("es", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                }
+              />
               <Legend />
               <Line dataKey="model" name="Modelo" stroke="#7c3aed" dot={false} />
               <Line dataKey="satellite" name="Satélite" stroke="#f59e0b" dot={false} />
@@ -90,7 +128,7 @@ export function ValidationPanel({ city }: { city: City }) {
           </ResponsiveContainer>
 
           <h3>Dispersión (horas con luz)</h3>
-          <ResponsiveContainer width="100%" height={340}>
+          <ResponsiveContainer width="100%" height={280}>
             <ScatterChart>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis
