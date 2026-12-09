@@ -15,7 +15,7 @@ import {
 import { useModelVsSatellite } from "./useModelVsSatellite";
 import { compareSeries } from "./validation";
 import type { City } from "./types";
-
+import { dailyErrors, maeBySky } from "./daily";
 const card = {
   background: "#fff",
   borderRadius: 12,
@@ -23,7 +23,8 @@ const card = {
   marginBottom: 24,
   boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
 } as const;
-
+const cell = { padding: "4px 8px", borderBottom: "1px solid #eee" } as const;
+const num = { ...cell, textAlign: "right" } as const;
 export function ValidationPanel({ city }: { city: City }) {
   const [days, setDays] = useState(7);
   const { pairs, loading, fetching, error } = useModelVsSatellite(city, days);
@@ -66,6 +67,10 @@ const dayTicks = useMemo(() => {
 
   const dayLabel = (t: number) =>
   new Date(t).toLocaleDateString("es", { day: "numeric", month: "short" });
+    const daily = useMemo(() => dailyErrors(pairs), [pairs]);
+  const bySky = useMemo(() => maeBySky(daily), [daily]);
+  const dayName = (d: string) =>
+    new Date(`${d}T12:00`).toLocaleDateString("es", { day: "numeric", month: "short" });
   return (
     <section style={card}>
       <h2>Modelo frente a satélite (radiación global)</h2>
@@ -159,11 +164,55 @@ const dayTicks = useMemo(() => {
           </ResponsiveContainer>
 
           <p style={{ fontSize: 13, color: "#555" }}>
+                      <h3>Error por día</h3>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
+              <thead>
+                <tr>
+                  <th style={{ ...cell, textAlign: "left" }}>Día</th>
+                  <th style={{ ...cell, textAlign: "left" }}>Cielo*</th>
+                  <th style={num}>Horas</th>
+                  <th style={num}>Satélite (kWh/m²)</th>
+                  <th style={num}>Modelo (kWh/m²)</th>
+                  <th style={num}>Diferencia</th>
+                  <th style={num}>MAE (W/m²)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {daily.map((d) => (
+                  <tr key={d.date}>
+                    <td style={cell}>{dayName(d.date)}</td>
+                    <td style={cell}>{d.sky}</td>
+                    <td style={num}>{d.hours}</td>
+                    <td style={num}>{d.satKwh.toFixed(2)}</td>
+                    <td style={num}>{d.modelKwh.toFixed(2)}</td>
+                    <td style={num}>
+                      {d.biasPct === null
+                        ? "–"
+                        : `${d.biasPct > 0 ? "+" : ""}${d.biasPct.toFixed(0)} %`}
+                    </td>
+                    <td style={num}>{d.mae.toFixed(0)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p style={{ fontSize: 13, color: "#555" }}>
+            MAE medio por tipo de cielo:{" "}
+            {(["despejado", "parcial", "nublado"] as const)
+              .filter((k) => bySky[k] !== undefined)
+              .map((k) => `${k} ${(bySky[k] ?? 0).toFixed(0)} W/m²`)
+              .join(" · ") || "–"}
+            . *El cielo es relativo al día más soleado del periodo (≥80 % despejado, 50–80 %
+            parcial, &lt;50 % nublado); no es un índice de claridad real. Diferencia positiva:
+            el modelo da más radiación que el satélite.
+          </p>
             La línea punteada es la coincidencia perfecta. Puntos por encima: el modelo da más
-            radiación que el satélite (a menudo, nubes que el modelo no ve o desplaza en el
-            tiempo). Ninguna de las dos series es medición en tierra: es el contraste entre un
-            modelo numérico y una estimación derivada de satélite (GOES-19 en América, según la
-            documentación de Open-Meteo).
+            radiación que el satélite; por debajo, menos. Una explicación posible son las nubes
+            (que cada fuente detecta de forma distinta) o desfases de pocas horas, pero estos
+            datos no permiten distinguirlas. Ninguna de las dos series es medición en tierra: es
+            el contraste entre un modelo numérico y una estimación derivada de satélite (GOES-19
+            en América, según la documentación de Open-Meteo).
           </p>
         </>
       )}
