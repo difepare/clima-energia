@@ -1,0 +1,124 @@
+# Climate & Energy · Americas
+
+A React + TypeScript dashboard that turns free, open weather data into renewable-energy insight for any city in the Americas: solar and wind potential, seasonality, hourly stability, and an honest comparison between a numerical weather model and satellite-derived radiation.
+
+**Live demo:** https://clima-energia.vercel.app/
+
+![Climate & Energy dashboard](docs/captura.png)
+
+> Spanish version: [README.md](README.md)
+
+## What it does
+
+- **Current weather and forecast** for a default city (Toronto) or any city in the Americas, with search, presets and the last city remembered in `localStorage`.
+- **Solar and wind capacity factors** from hourly forecasts: plane-of-array irradiance for an adjustable panel tilt (hemisphere-aware azimuth) and a generic wind-turbine power curve (cut-in 3 m/s, rated 12 m/s, cut-out 25 m/s).
+- **Solar/wind mix slider** with a daily kWh-per-installed-kW table.
+- **Historical seasonality** (last three complete years, ERA5 reanalysis): monthly capacity factors, coefficient of variation, best solar/wind mix.
+- **Hourly stability metrics:** share of hours below 10% of capacity, longest low-production streak, hourly variability, and a minimal theoretical battery size with autonomy in hours.
+- **Earthquake map (USGS):** events from the last 1, 7 or 30 days across the Americas, sized by magnitude, coloured by depth, with a 300 km circle around the selected city. Loaded on demand (code-splitting).
+- **Model vs. satellite:** compares hourly global radiation from the Open-Meteo model with its satellite-derived estimate (GOES-19 over the Americas), reporting bias, MAE, RMSE and correlation, plus an error-by-day table.
+
+## Findings from the model-vs-satellite comparison
+
+Last 14 days of December 2026, daylight hours only. Neither series is a ground measurement: this is a contrast between a numerical model and a satellite-derived estimate.
+
+| City | Bias | MAE / mean | RMSE / mean | r |
+|---|---|---|---|---|
+| Phoenix | −0.7 % | 10 % | 17 % | 0.946 |
+| Los Vilos | +3.4 % | 20 % | 27 % | 0.917 |
+| Toronto | +9.9 % | 35 % | 47 % | 0.837 |
+
+MAE (W/m²) by sky type, where "sky" is relative to the sunniest day of the period and is **not** a real clear-sky index:
+
+| City | Clear | Partly cloudy | Cloudy |
+|---|---|---|---|
+| Phoenix | 27 (12 days) | 133 (1 day) | 94 (1 day) |
+| Los Vilos | 56 (4 days) | 99 (11 days) | – |
+| Toronto | 38 (3 days) | 59 (7 days) | 66 (5 days) |
+
+**Cautious reading**
+
+- Agreement tends to be best under clear skies and worse otherwise, but the sample is small and covers one season.
+- The sign of the error is not constant: depending on city and day, the model sits above or below the satellite estimate. One cloudy day in Toronto explained roughly 60 % of the excess in one 8-day window, so bias figures from short windows are unstable.
+- **Daily totals agree much better than hourly values.** Some days show a ±2 % daily difference alongside an hourly MAE of 75–120 W/m², because hourly errors cancel within the day. Either source can support daily energy estimates; hour-by-hour operation (storage, dispatch) is more sensitive to the error.
+
+## Data sources and attribution
+
+| Data | Source | Notes |
+|---|---|---|
+| Forecast, geocoding | [Open-Meteo](https://open-meteo.com/) | Free API, non-commercial use, CC BY 4.0 attribution |
+| Historical archive | Open-Meteo archive (ERA5, Copernicus / ECMWF) | Hourly 100 m wind and tilted irradiance |
+| Satellite radiation | Open-Meteo satellite API (GOES-19 for the Americas) | Used for validation only |
+| Earthquakes | [USGS FDSN event service](https://earthquake.usgs.gov/fdsnws/event/1/) | M2.5+ catalogue completeness is best in the US; use M4.5+ to compare regions |
+| Map tiles | © OpenStreetMap contributors | Light usage only, per the tile usage policy |
+
+Open-Meteo's free tier is for non-commercial use. Any commercial use of this project would require a paid Open-Meteo plan.
+
+## Models and assumptions
+
+- Solar capacity factor = irradiance / 1000 × performance ratio (0.8), clamped to 0–1.
+- Wind capacity factor: generic power curve, cubic between cut-in and rated speed.
+- Default tilt equals the absolute latitude; azimuth is 0 (south) in the northern hemisphere and 180 (north) in the southern one.
+- The minimal battery assumes a constant load equal to the monthly mean production. It is a theoretical lower bound, not a sizing recommendation.
+- No losses from shading, soiling, temperature, wake effects or grid constraints are modelled.
+
+## Tech stack
+
+React 19 · TypeScript · Vite · TanStack Query v5 · Recharts · react-leaflet / Leaflet · Vitest · ESLint · deployed on Vercel.
+
+## Run it locally
+
+```bash
+git clone https://github.com/difepare/clima-energia.git
+cd clima-energia
+npm install
+npm run dev        # http://localhost:5173
+```
+
+```bash
+npm run lint       # ESLint (including react-hooks rules)
+npm run test:run   # 45 unit tests
+npm run build      # type-check + production build
+```
+
+## Project structure
+
+```
+src/
+  api.ts                 fetchJson helper (AbortSignal support)
+  types.ts               shared types
+  energy.ts              solar and wind capacity factors (pure)
+  stability.ts           hourly stability metrics (pure)
+  quakes.ts              magnitude/depth styling, distance, time-ago (pure)
+  validation.ts          bias, MAE, RMSE, correlation (pure)
+  daily.ts               per-day error and sky classification (pure)
+  use*.ts                data hooks (TanStack Query)
+  App.tsx                layout and state
+  EnergyPanel.tsx, HourlyCharts.tsx, ClimatologyPanel.tsx,
+  ValidationPanel.tsx, QuakePanel.tsx, CitySearch.tsx
+```
+
+## Design decisions
+
+- **Pure functions for all the maths**, kept apart from React and covered by unit tests. The tests caught a real edge case (empty series producing `NaN`).
+- **TanStack Query** for caching, cancellation and deduplication. Historical data uses `staleTime: Infinity`, since the past does not change.
+- **Debounced inputs** (tilt slider, city search) and `AbortController` to avoid wasted requests.
+- **Lazy-loaded map** so the main bundle does not pay for Leaflet.
+- **Honest labelling**: every comparison states what it is not (a ground measurement, a real clear-sky index) and what the sample can and cannot support.
+
+## Limitations
+
+- Capacity factors use generic curves; real projects need site-specific equipment data and losses.
+- The model-vs-satellite comparison covers 14 days, three cities and one season.
+- The USGS catalogue is not equally complete across countries at low magnitudes.
+- The Open-Meteo free tier is non-commercial and rate-limited.
+
+## Possible next steps
+
+- Uncertainty band on the energy estimate, derived from the observed model-vs-satellite error.
+- Longer comparison windows and a proper clear-sky index.
+- Cloud layer from NASA GIBS on the map; active fires from NASA FIRMS (needs a server-side proxy to keep the key private).
+
+## License
+
+MIT. See [LICENSE](LICENSE). Data remain under the licences of their providers (see above).
