@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useCurrentWeather } from "./useCurrentWeather";
 import { useHourlyForecast } from "./useHourlyForecast";
 import { HourlyCharts } from "./HourlyCharts";
@@ -7,11 +7,11 @@ import { EnergyPanel } from "./EnergyPanel";
 import { useDebouncedValue } from "./useDebouncedValue";
 import type { City } from "./types";
 import { ClimatologyPanel } from "./ClimatologyPanel";
-import { lazy, Suspense } from "react";
 import { ValidationPanel } from "./ValidationPanel";
-const QuakePanel = lazy(() =>
-  import("./QuakePanel").then((m) => ({ default: m.QuakePanel })),
-);
+
+// Los mapas se cargan bajo demanda (code-splitting): Leaflet no pesa en la carga inicial.
+const CloudPanel = lazy(() => import("./CloudPanel").then((m) => ({ default: m.CloudPanel })));
+const QuakePanel = lazy(() => import("./QuakePanel").then((m) => ({ default: m.QuakePanel })));
 
 const DEFAULT_CITY: City = {
   name: "Toronto",
@@ -51,7 +51,10 @@ export default function App() {
   const tilt = customTilt ?? Math.min(Math.round(Math.abs(city.latitude)), 90);
   const debouncedTilt = useDebouncedValue(tilt, 400);
 
-  // 3) Datos (cada hook, una sola vez)
+  // 3) Día elegido en la tabla de error, para mostrar sus nubes en el mapa de NASA
+  const [cloudDate, setCloudDate] = useState<string | null>(null);
+
+  // 4) Datos (cada hook, una sola vez)
   const current = useCurrentWeather(city);
   const hourly = useHourlyForecast(city, debouncedTilt);
 
@@ -63,6 +66,11 @@ export default function App() {
     } catch {
       // sin persistencia, la app sigue funcionando
     }
+  }
+
+  function showClouds(date: string) {
+    setCloudDate(date);
+    document.getElementById("nubes")?.scrollIntoView({ behavior: "smooth" });
   }
 
   return (
@@ -83,10 +91,22 @@ export default function App() {
       {current.error && <p role="alert">Error: {current.error}</p>}
       {current.data && (
         <ul>
-          <li>Temperatura: {current.data.current.temperature_2m} {current.data.current_units.temperature_2m}</li>
-          <li>Humedad: {current.data.current.relative_humidity_2m} {current.data.current_units.relative_humidity_2m}</li>
-          <li>Viento (10 m): {current.data.current.wind_speed_10m} {current.data.current_units.wind_speed_10m}</li>
-          <li>Radiación solar: {current.data.current.shortwave_radiation} {current.data.current_units.shortwave_radiation}</li>
+          <li>
+            Temperatura: {current.data.current.temperature_2m}{" "}
+            {current.data.current_units.temperature_2m}
+          </li>
+          <li>
+            Humedad: {current.data.current.relative_humidity_2m}{" "}
+            {current.data.current_units.relative_humidity_2m}
+          </li>
+          <li>
+            Viento (10 m): {current.data.current.wind_speed_10m}{" "}
+            {current.data.current_units.wind_speed_10m}
+          </li>
+          <li>
+            Radiación solar: {current.data.current.shortwave_radiation}{" "}
+            {current.data.current_units.shortwave_radiation}
+          </li>
         </ul>
       )}
 
@@ -106,21 +126,26 @@ export default function App() {
       </label>
 
       {!hourly.loading && <EnergyPanel points={hourly.points} />}
+
       <ClimatologyPanel
-      key={`${city.latitude},${city.longitude},${debouncedTilt}`}
-      city={city}
-      tilt={debouncedTilt}
+        key={`${city.latitude},${city.longitude},${debouncedTilt}`}
+        city={city}
+        tilt={debouncedTilt}
       />
-      <Suspense fallback={<p>Cargando mapa…</p>}>
-      <ValidationPanel city={city} />
-      <QuakePanel city={city} />
-     </Suspense>
-     <footer style={{ fontSize: 13, color: "#555", margin: "32px 0" }}>
-     Datos meteorológicos de{" "}
-     <a href="https://open-meteo.com/">Open-Meteo.com</a> (licencia CC BY 4.0), con
-      reanálisis ERA5 de Copernicus/ECMWF. Estimaciones simplificadas con fines educativos.
-      Sismos: USGS Earthquake Hazards Program. Mapa base: contribuidores de OpenStreetMap.
-     </footer>
+
+      <ValidationPanel city={city} onSelectDay={showClouds} />
+
+      <Suspense fallback={<p>Cargando mapas…</p>}>
+        <CloudPanel city={city} date={cloudDate} onDateChange={setCloudDate} />
+        <QuakePanel city={city} />
+      </Suspense>
+
+      <footer style={{ fontSize: 13, color: "#555", margin: "32px 0" }}>
+        Datos meteorológicos de <a href="https://open-meteo.com/">Open-Meteo.com</a> (licencia
+        CC BY 4.0), con reanálisis ERA5 de Copernicus/ECMWF. Estimaciones simplificadas con fines
+        educativos. Sismos: USGS Earthquake Hazards Program. Imágenes de satélite: NASA GIBS /
+        EOSDIS. Mapa base de sismos: contribuidores de OpenStreetMap.
+      </footer>
     </main>
   );
 }

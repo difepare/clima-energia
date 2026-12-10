@@ -25,7 +25,13 @@ const card = {
 } as const;
 const cell = { padding: "4px 8px", borderBottom: "1px solid #eee" } as const;
 const num = { ...cell, textAlign: "right" } as const;
-export function ValidationPanel({ city }: { city: City }) {
+export function ValidationPanel({
+  city,
+  onSelectDay,
+}: {
+  city: City;
+  onSelectDay?: (date: string) => void;
+}) {
   const [days, setDays] = useState(7);
   const { pairs, loading, fetching, error } = useModelVsSatellite(city, days);
 
@@ -165,6 +171,9 @@ const dayTicks = useMemo(() => {
 
           <p style={{ fontSize: 13, color: "#555" }}>
                       <h3>Error por día</h3>
+                    <p style={{ fontSize: 13, color: "#555" }}>
+                    Haz clic en un día para ver las nubes de ese día en el mapa de NASA (más abajo).
+                    </p>
           <div style={{ overflowX: "auto" }}>
             <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 14 }}>
               <thead>
@@ -181,7 +190,23 @@ const dayTicks = useMemo(() => {
               <tbody>
                 {daily.map((d) => (
                   <tr key={d.date}>
-                    <td style={cell}>{dayName(d.date)}</td>
+                    <td style={cell}>
+                <button
+                 type="button"
+                 onClick={() => onSelectDay?.(d.date)}
+                 style={{
+                 background: "none",
+                 border: "none",
+                 padding: 0,
+                 font: "inherit",
+                 color: "#2563eb",
+                cursor: "pointer",
+                textDecoration: "underline",
+                }}
+                 >
+                {dayName(d.date)}
+                </button>
+                </td>
                     <td style={cell}>{d.sky}</td>
                     <td style={num}>{d.hours}</td>
                     <td style={num}>{d.satKwh.toFixed(2)}</td>
