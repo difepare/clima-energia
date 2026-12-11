@@ -138,3 +138,15 @@ export function filterWithinRadius(
 export function topByFrp(fires: Fire[], n: number): Fire[] {
   return [...fires].sort((a, b) => (b.frp ?? -1) - (a.frp ?? -1)).slice(0, n);
 }
+export function fireColor(c: FireConfidence): string {
+  switch (c) {
+    case "high":
+      return "#b91c1c";
+    case "nominal":
+      return "#ea580c";
+    case "low":
+      return "#eab308";
+    default:
+      return "#6b7280";
+  }
+}

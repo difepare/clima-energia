@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bboxAround,
+  fireColor,
   filterWithinRadius,
   formatBbox,
   parseFirmsCsv,
@@ -117,5 +118,11 @@ describe("topByFrp", () => {
   it("ordena de mayor a menor, deja los null al final y respeta el límite", () => {
     const r = topByFrp([fire(0, 0, 5), fire(0, 0, null), fire(0, 0, 20), fire(0, 0, 10)], 3);
     expect(r.map((f) => f.frp)).toEqual([20, 10, 5]);
+  });
+});
+describe("fireColor", () => {
+  it("da un color distinto a cada nivel de confianza", () => {
+    const colors = (["high", "nominal", "low", "unknown"] as const).map(fireColor);
+    expect(new Set(colors).size).toBe(4);
   });
 });
