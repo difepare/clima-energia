@@ -4,7 +4,6 @@ A React + TypeScript dashboard that turns free, open weather data into renewable
 
 **Live demo:** https://clima-energia.vercel.app/
 
-![Climate & Energy dashboard](docs/captura.png)
 
 > Spanish version: [README.md](README.md)
 
@@ -16,7 +15,8 @@ A React + TypeScript dashboard that turns free, open weather data into renewable
 - **Historical seasonality** (last three complete years, ERA5 reanalysis): monthly capacity factors, coefficient of variation, best solar/wind mix.
 - **Hourly stability metrics:** share of hours below 10% of capacity, longest low-production streak, hourly variability, and a minimal theoretical battery size with autonomy in hours.
 - **Earthquake map (USGS):** events from the last 1, 7 or 30 days across the Americas, sized by magnitude, coloured by depth, with a 300 km circle around the selected city. Loaded on demand (code-splitting).
-- **Model vs. satellite:** compares hourly global radiation from the Open-Meteo model with its satellite-derived estimate (GOES-19 over the Americas), reporting bias, MAE, RMSE and correlation, plus an error-by-day table.
+- **Model vs. satellite:** compares hourly global radiation from the Open-Meteo model with its satellite-derived estimate (GOES-19 over the Americas), reporting bias, MAE, RMSE and correlation, plus an error-by-day table with a relative sky classification.
+- **Satellite imagery (NASA GIBS):** click a day in the error table to see that day's true-colour imagery (VIIRS NOAA-20/21, MODIS Aqua) over the selected city and check by eye what the sky was doing.
 
 ## Findings from the model-vs-satellite comparison
 
@@ -42,6 +42,20 @@ MAE (W/m²) by sky type, where "sky" is relative to the sunniest day of the peri
 - The sign of the error is not constant: depending on city and day, the model sits above or below the satellite estimate. One cloudy day in Toronto explained roughly 60 % of the excess in one 8-day window, so bias figures from short windows are unstable.
 - **Daily totals agree much better than hourly values.** Some days show a ±2 % daily difference alongside an hourly MAE of 75–120 W/m², because hourly errors cancel within the day. Either source can support daily energy estimates; hour-by-hour operation (storage, dispatch) is more sensitive to the error.
 
+### Checking the table against the imagery
+
+For five days with notable differences (or a clear reference), I compared the error table with NASA GIBS true-colour imagery. Each image is one polar-orbiting pass, so it is a snapshot and not the whole day; days are UTC in the map and local in the table.
+
+| City / day | Daily difference (model vs. satellite estimate) | What the imagery shows |
+|---|---|---|
+| Toronto, 26 Nov | +70 % | Thick overcast over the city (Terra) |
+| Toronto, 27 Nov | −80 % | Thick overcast over the city (NOAA-20) |
+| Toronto, 1 Dec | +69 % | City at the edge of a cloud band (NOAA-20) |
+| Phoenix, 26 Nov | −1 % | Clear sky (Terra) |
+| Phoenix, 4 Dec | −27 % | City at the edge of a large cloud mass (NOAA-20) |
+
+**Reading:** the days with the largest differences are the ones where the city was under, or at the edge of, cloud, while the clear day agrees closely. The sign is not consistent (the model is above the satellite estimate on some days and below on others), which fits timing or position errors in where cloud bands are, in either source, better than a one-directional "the model misses clouds". On 27 Nov the imagery shows thick overcast while the satellite-derived estimate is the higher of the two, so the satellite estimate is not automatically the reference. This is five cases and one snapshot per day: an observation, not a result.
+
 ## Data sources and attribution
 
 | Data | Source | Notes |
@@ -51,6 +65,7 @@ MAE (W/m²) by sky type, where "sky" is relative to the sunniest day of the peri
 | Satellite radiation | Open-Meteo satellite API (GOES-19 for the Americas) | Used for validation only |
 | Earthquakes | [USGS FDSN event service](https://earthquake.usgs.gov/fdsnws/event/1/) | M2.5+ catalogue completeness is best in the US; use M4.5+ to compare regions |
 | Map tiles | © OpenStreetMap contributors | Light usage only, per the tile usage policy |
+| Satellite imagery | [NASA GIBS](https://www.earthdata.nasa.gov/gibs) (WMTS tiles) | Daily true-colour mosaics: VIIRS NOAA-20/21, MODIS Aqua, and Terra up to 30 Nov 2026 |
 
 Open-Meteo's free tier is for non-commercial use. Any commercial use of this project would require a paid Open-Meteo plan.
 
@@ -77,7 +92,7 @@ npm run dev        # http://localhost:5173
 
 ```bash
 npm run lint       # ESLint (including react-hooks rules)
-npm run test:run   # 45 unit tests
+npm run test:run   # 53 unit tests
 npm run build      # type-check + production build
 ```
 
@@ -92,10 +107,11 @@ src/
   quakes.ts              magnitude/depth styling, distance, time-ago (pure)
   validation.ts          bias, MAE, RMSE, correlation (pure)
   daily.ts               per-day error and sky classification (pure)
+  gibs.ts                NASA GIBS tile URLs and layer availability (pure)
   use*.ts                data hooks (TanStack Query)
   App.tsx                layout and state
   EnergyPanel.tsx, HourlyCharts.tsx, ClimatologyPanel.tsx,
-  ValidationPanel.tsx, QuakePanel.tsx, CitySearch.tsx
+  ValidationPanel.tsx, CloudPanel.tsx, QuakePanel.tsx, CitySearch.tsx
 ```
 
 ## Design decisions
@@ -112,12 +128,14 @@ src/
 - The model-vs-satellite comparison covers 14 days, three cities and one season.
 - The USGS catalogue is not equally complete across countries at low magnitudes.
 - The Open-Meteo free tier is non-commercial and rate-limited.
+- Satellite imagery is one polar-orbiting pass per day. Terra stopped collecting new science data on 1 December 2026 and Suomi NPP data delivery ended in early November, so those layers are limited by date in the app; Aqua is expected to be retired soon, which is why NOAA-20/21 come first.
 
 ## Possible next steps
 
 - Uncertainty band on the energy estimate, derived from the observed model-vs-satellite error.
 - Longer comparison windows and a proper clear-sky index.
-- Cloud layer from NASA GIBS on the map; active fires from NASA FIRMS (needs a server-side proxy to keep the key private).
+- Active fires from NASA FIRMS (needs a serverless proxy to keep the key private).
+- Operational alerts on the hourly forecast: sharp production drops, long low-production streaks, wind above turbine cut-out.
 
 ## License
 
