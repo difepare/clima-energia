@@ -1,5 +1,7 @@
 # Climate & Energy · Americas
 
+![test](https://github.com/difepare/clima-energia/actions/workflows/ci.yml/badge.svg)
+
 A React + TypeScript dashboard that turns free, open weather data into renewable-energy insight for any city in the Americas: solar and wind potential, seasonality, hourly stability, and an honest comparison between a numerical weather model and satellite-derived radiation.
 
 **Live demo:** https://clima-energia.vercel.app/

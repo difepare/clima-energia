@@ -1,5 +1,7 @@
 # Clima y energía · América
 
+![test](https://github.com/difepare/clima-energia/actions/workflows/ci.yml/badge.svg)
+
 Panel web para explorar el **clima de cualquier ciudad de América** con una pregunta de fondo: *¿qué mezcla de energía solar y eólica da la producción más estable?*
 
 Combina pronóstico en vivo, histórico de 3 años y métricas de estabilidad hora a hora.
