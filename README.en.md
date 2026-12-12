@@ -1,9 +1,12 @@
 # Climate & Energy · Americas
 
+![ci](https://github.com/difepare/clima-energia/actions/workflows/ci.yml/badge.svg)
+
 A React + TypeScript dashboard that turns free, open weather data into renewable-energy insight for any city in the Americas: solar and wind potential, seasonality, hourly stability, and an honest comparison between a numerical weather model and satellite-derived radiation.
 
 **Live demo:** https://clima-energia.vercel.app/
 
+![Climate & Energy dashboard](docs/captura.png)
 
 
 > Spanish version: [README.md](README.md)
@@ -22,7 +25,7 @@ A React + TypeScript dashboard that turns free, open weather data into renewable
 
 ## Findings from the model-vs-satellite comparison
 
-Last 14 days of December 2026, daylight hours only. Neither series is a ground measurement: this is a contrast between a numerical model and a satellite-derived estimate.
+A 14-day window in late November and early December 2026, daylight hours only. Neither series is a ground measurement: this is a contrast between a numerical model and a satellite-derived estimate.
 
 | City | Bias | MAE / mean | RMSE / mean | r |
 |---|---|---|---|---|
