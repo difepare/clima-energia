@@ -106,7 +106,7 @@ The key has no `VITE_` prefix on purpose, so it is never bundled into the browse
 
 ```bash
 npm run lint       # ESLint (including react-hooks rules)
-npm run test:run   # 65 unit tests
+npm run test:run   # unit tests
 npm run build      # type-check + production build
 ```
 
