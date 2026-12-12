@@ -1,90 +1,159 @@
-Clima y energía · América
+# Clima y energía · América
 
-Panel web para explorar el clima de cualquier ciudad de América con una pregunta de fondo: ¿qué mezcla de energía solar y eólica da la producción más estable?
+![ci](https://github.com/difepare/clima-energia/actions/workflows/ci.yml/badge.svg)
 
-Combina pronóstico en vivo, histórico de 3 años y métricas de estabilidad hora a hora.
+Panel web en React + TypeScript que convierte datos meteorológicos abiertos y gratuitos en información sobre energía renovable para cualquier ciudad de América: potencial solar y eólico, estacionalidad, estabilidad hora a hora y una comparación honesta entre un modelo meteorológico y la radiación estimada por satélite.
 
-Demo: https://clima-energia.vercel.app/
+**Demo:** https://clima-energia.vercel.app/
 
-Qué hace
-Clima actual y pronóstico de cualquier ciudad (temperatura, humedad, viento, radiación solar).
-Buscador de ciudades con geocodificación y filtro "Solo América", más accesos rápidos a ocho ciudades. Recuerda la última ciudad elegida.
-Series horarias de radiación (global y directa normal) y de viento a 10 m y 120 m.
-Energía estimada por kW instalado para solar y eólica, con una mezcla ajustable.
-Panel solar inclinado: inclinación ajustable, con orientación al sur en el hemisferio norte y al norte en el sur.
-Estacionalidad: rendimiento medio mensual con 3 años de histórico (ERA5) y búsqueda de la mezcla con menor variación entre meses.
-Estabilidad hora a hora: horas críticas, racha máxima sin producción, variabilidad horaria y batería mínima teórica.
-Datos
+![Captura del panel](docs/captura.png)
 
-Todos los datos vienen de Open-Meteo, sin clave de API:
+> English version: [README.en.md](README.en.md)
 
-Uso	API	Variables
-Clima actual y pronóstico	Forecast API	temperatura, humedad, viento a 10 y 120 m, radiación global, directa normal e inclinada (GTI)
-Buscador de ciudades	Geocoding API	nombre, coordenadas, país, zona horaria
-Histórico de 3 años	Historical Weather API (ERA5, ~25 km)	radiación inclinada y viento a 100 m
-Modelos y supuestos
+## Qué hace
 
-Son estimaciones simplificadas, con fines educativos:
+- **Clima actual y pronóstico** de una ciudad por defecto (Toronto) o de cualquiera de América, con buscador, accesos rápidos y recuerdo de la última ciudad en `localStorage`.
+- **Factores de capacidad solar y eólico** a partir del pronóstico horario: irradiancia en el plano del panel para una inclinación ajustable (azimut según el hemisferio) y una curva de potencia genérica de aerogenerador (arranque 3 m/s, nominal 12 m/s, corte 25 m/s).
+- **Deslizador de mezcla solar/eólica** con una tabla diaria de kWh por kW instalado.
+- **Estacionalidad histórica** (últimos tres años completos, reanálisis ERA5): factores de capacidad mensuales, coeficiente de variación y mejor mezcla solar/eólica.
+- **Métricas de estabilidad hora a hora:** porcentaje de horas por debajo del 10 % de la capacidad, racha más larga de baja producción, variabilidad horaria y tamaño mínimo teórico de batería con su autonomía en horas.
+- **Mapa de sismos (USGS):** eventos del último día, 7 o 30 días en América, con tamaño según la magnitud, color según la profundidad y un círculo de 300 km alrededor de la ciudad. Se carga bajo demanda (code-splitting).
+- **Modelo vs. satélite:** compara la radiación global horaria del modelo de Open-Meteo con su estimación derivada de satélite (GOES-19 sobre América) y reporta sesgo, MAE, RMSE y correlación, además de una tabla de error por día con una clasificación relativa del cielo.
+- **Imágenes de satélite (NASA GIBS):** al hacer clic en un día de la tabla de error se ve la imagen de color real de ese día (VIIRS NOAA-20/21, MODIS Aqua) sobre la ciudad, para comprobar a ojo qué hacía el cielo.
+- **Detecciones de calor (NASA FIRMS):** capa opcional con detecciones térmicas VIIRS (NOAA-20) de los últimos 1–3 días UTC y su conteo a menos de 300 km de la ciudad. Una pequeña función serverless guarda la clave de FIRMS en el servidor y las respuestas se cachean 15 minutos.
 
-Solar: factor de capacidad = radiación inclinada / 1000 W/m² × rendimiento global de 0.8. No modela temperatura, sombras ni degradación.
-Eólica: curva de potencia genérica con arranque a 3 m/s, potencia nominal a 12 m/s y corte a 25 m/s, con potencia proporcional al cubo de la velocidad entre arranque y nominal.
-Alturas distintas: el pronóstico usa viento a 120 m y el histórico a 100 m (no hay 120 m en el histórico), así que sus cifras no son comparables al detalle.
-Batería: mínimo teórico, sin pérdidas, para sostener una carga constante igual a la media de cada mes. No incluye la estacionalidad entre meses.
-Resultados de ejemplo
+## Hallazgos de la comparación modelo vs. satélite
 
-ERA5, años 2023 a 2025, inclinación inicial igual a la latitud. Producción anual por kW instalado:
+Ventana de 14 días entre fines de noviembre y comienzos de diciembre de 2026, solo horas de luz. Ninguna de las dos series es una medición en tierra: es un contraste entre un modelo numérico y una estimación derivada de satélite.
 
-Lugar	Solar (kWh/kW)	Eólica (kWh/kW)	Mejor mezcla por estabilidad mensual
-Toronto	1273	1665	60 % solar / 40 % eólica (variación mensual 13 %)
-Santiago de Chile	1706	99	100 % solar
-Los Vilos, Chile	1690	373	75 % solar / 25 % eólica (sin mejora frente a solar sola)
+| Ciudad | Sesgo | MAE / media | RMSE / media | r |
+|---|---|---|---|---|
+| Phoenix | −0,7 % | 10 % | 17 % | 0,946 |
+| Los Vilos | +3,4 % | 20 % | 27 % | 0,917 |
+| Toronto | +9,9 % | 35 % | 47 % | 0,837 |
 
-Estabilidad hora a hora (menos es mejor, salvo indicación):
+MAE (W/m²) según el tipo de cielo, donde "cielo" es relativo al día más soleado del periodo y **no** es un índice de cielo despejado real:
 
-Lugar y escenario	Horas < 10 %	Racha máx.	CV horario	Batería (kWh/kW)
-Toronto, solar sola	65 %	93 h	151 %	24.7
-Toronto, eólica sola	50 %	189 h	125 %	78.7
-Toronto, mezcla 65/35	49 %	66 h	99 %	30.2
-Los Vilos, solar sola	60 %	65 h	137 %	24.4
-Los Vilos, eólica sola	87 %	413 h	236 %	37.8
-Los Vilos, mezcla 75/25	61 %	47 h	133 %	20.7
-Lo que aprendí construyéndolo
-La complementariedad depende del sitio y de la escala de tiempo. En Toronto el viento y el sol tienen ciclos estacionales opuestos y la mezcla estabiliza mucho. En Los Vilos suben y bajan juntos, y la mezcla no mejora la variación mensual.
-Normalizar importa. La batería "por kW instalado" parece mejorar al mezclar con una fuente débil, pero solo porque hay menos energía que sostener. Medida como autonomía en horas de carga media, esa mejora desaparece (Los Vilos: 126 h solar sola frente a 133 h mezcla).
-Una ciudad no es un sitio eólico. El punto de una ciudad puede estar en un valle, y un reanálisis de ~25 km no resuelve la brisa local ni la topografía.
-Limitaciones
-Los reanálisis suavizan los extremos locales, y los resultados eólicos probablemente subestiman el recurso real. Para un proyecto real harían falta mediciones en sitio.
-Los resultados dependen de la ventana de 3 años y de los parámetros del modelo.
-No sustituye un estudio de ingeniería.
-Stack
+| Ciudad | Despejado | Parcial | Nublado |
+|---|---|---|---|
+| Phoenix | 27 (12 días) | 133 (1 día) | 94 (1 día) |
+| Los Vilos | 56 (4 días) | 99 (11 días) | – |
+| Toronto | 38 (3 días) | 59 (7 días) | 66 (5 días) |
 
-React 19 · TypeScript · Vite · TanStack Query · Recharts · Vitest
+**Lectura con cautela**
 
+- El acuerdo tiende a ser mejor con cielo despejado y peor en los demás casos, pero la muestra es pequeña y cubre una sola estación.
+- El signo del error no es constante: según la ciudad y el día, el modelo queda por encima o por debajo de la estimación satelital. Un solo día nublado en Toronto explicó cerca del 60 % del exceso en una ventana de 8 días, así que el sesgo calculado con ventanas cortas es inestable.
+- **Los totales diarios coinciden mucho mejor que los valores horarios.** Algunos días muestran una diferencia diaria de ±2 % con un MAE horario de 75–120 W/m², porque los errores horarios se compensan dentro del día. Cualquiera de las dos fuentes sirve para estimar energía diaria; la operación hora a hora (almacenamiento, despacho) es más sensible al error.
 
+### Contraste de la tabla con las imágenes
 
-Estructura
+Para cinco días con diferencias notables (o una referencia clara) comparé la tabla de error con las imágenes de color real de NASA GIBS. Cada imagen es una pasada de un satélite de órbita polar, es decir, una foto instantánea y no el día completo; los días son UTC en el mapa y locales en la tabla.
+
+| Ciudad / día | Diferencia diaria (modelo vs. estimación satelital) | Qué muestra la imagen |
+|---|---|---|
+| Toronto, 26 nov | +70 % | Nubosidad espesa sobre la ciudad (Terra) |
+| Toronto, 27 nov | −80 % | Nubosidad espesa sobre la ciudad (NOAA-20) |
+| Toronto, 1 dic | +69 % | Ciudad en el borde de una banda de nubes (NOAA-20) |
+| Phoenix, 26 nov | −1 % | Cielo despejado (Terra) |
+| Phoenix, 4 dic | −27 % | Ciudad en el borde de una gran masa de nubes (NOAA-20) |
+
+**Lectura:** los días con mayores diferencias son aquellos en que la ciudad estaba bajo nubes o en su borde, mientras que el día despejado coincide con mucha precisión. El signo no es consistente (el modelo queda por encima de la estimación satelital unos días y por debajo otros), lo que encaja mejor con errores de momento o de posición de las bandas de nubes, en cualquiera de las dos fuentes, que con un "el modelo no ve las nubes" en una sola dirección. El 27 de noviembre la imagen muestra nubosidad espesa mientras la estimación satelital es la más alta de las dos, así que la estimación satelital no es automáticamente la referencia. Son cinco casos y una foto por día: una observación, no un resultado.
+
+## Fuentes de datos y atribución
+
+| Datos | Fuente | Notas |
+|---|---|---|
+| Pronóstico, geocodificación | [Open-Meteo](https://open-meteo.com/) | API gratuita, uso no comercial, atribución CC BY 4.0 |
+| Archivo histórico | Archivo de Open-Meteo (ERA5, Copernicus / ECMWF) | Viento a 100 m e irradiancia inclinada, hora a hora |
+| Radiación satelital | API satelital de Open-Meteo (GOES-19 para América) | Solo para validación |
+| Sismos | [Servicio de eventos FDSN de USGS](https://earthquake.usgs.gov/fdsnws/event/1/) | El catálogo M2,5+ es más completo en EE. UU.; usa M4,5+ para comparar regiones |
+| Teselas del mapa | © colaboradores de OpenStreetMap | Uso ligero, según la política de uso de teselas |
+| Detecciones de calor | [NASA FIRMS](https://firms.modaps.eosdis.nasa.gov/) (VIIRS NOAA-20, casi en tiempo real) | Anomalías térmicas, no incendios confirmados; requiere una MAP_KEY gratuita en el servidor |
+| Imágenes de satélite | [NASA GIBS](https://www.earthdata.nasa.gov/gibs) (teselas WMTS) | Mosaicos diarios de color real: VIIRS NOAA-20/21, MODIS Aqua y Terra hasta el 30 nov 2026 |
+
+El plan gratuito de Open-Meteo es para uso no comercial. Cualquier uso comercial de este proyecto exigiría un plan de pago de Open-Meteo.
+
+## Modelos y supuestos
+
+- Factor de capacidad solar = irradiancia / 1000 × rendimiento (0,8), limitado a 0–1.
+- Factor de capacidad eólico: curva de potencia genérica, cúbica entre la velocidad de arranque y la nominal.
+- La inclinación por defecto es igual a la latitud absoluta; el azimut es 0 (sur) en el hemisferio norte y 180 (norte) en el sur.
+- La batería mínima supone una carga constante igual a la producción media mensual. Es una cota inferior teórica, no una recomendación de dimensionamiento.
+- No se modelan pérdidas por sombras, suciedad, temperatura, efecto estela ni restricciones de red.
+
+## Tecnologías
+
+React 19 · TypeScript · Vite · TanStack Query v5 · Recharts · react-leaflet / Leaflet · Vitest · ESLint · desplegado en Vercel.
+
+## Ejecutar en local
+
+```bash
+git clone https://github.com/difepare/clima-energia.git
+cd clima-energia
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Para ver la capa de detecciones de calor en local, pide una clave gratuita en [FIRMS](https://firms.modaps.eosdis.nasa.gov/api/map_key/) y guárdala en un `.env.local` ignorado por git:
+
+```
+FIRMS_MAP_KEY=tu_clave
+```
+
+La clave no lleva el prefijo `VITE_` a propósito, para que nunca llegue al código del navegador. En desarrollo la lee un proxy de Vite; en producción la función de Vercel `api/fires.ts` lee la misma variable desde la configuración del proyecto.
+
+```bash
+npm run lint       # ESLint (incluye las reglas de react-hooks)
+npm run test:run   # 65 pruebas unitarias
+npm run build      # comprobación de tipos + build de producción
+```
+
+## Estructura del proyecto
+
+```
+api/
+  fires.ts               Función de Vercel: proxy validado y cacheado de FIRMS (la clave queda en el servidor)
 src/
-├── energy.ts            # modelos solar y eólico (funciones puras)
-├── stability.ts         # métricas de estabilidad horaria (funciones puras)
-├── api.ts               # utilidad de peticiones
-├── use*.ts              # hooks de datos (TanStack Query)
-├── CitySearch.tsx       # buscador de ciudades
-├── HourlyCharts.tsx     # gráficos de radiación y viento
-├── EnergyPanel.tsx      # energía estimada del pronóstico
-└── ClimatologyPanel.tsx # estacionalidad y estabilidad con histórico
+  api.ts                 utilidad fetchJson (con AbortSignal)
+  types.ts               tipos compartidos
+  energy.ts              factores de capacidad solar y eólico (puras)
+  stability.ts           métricas de estabilidad horaria (puras)
+  quakes.ts              estilo por magnitud/profundidad, distancia, hace cuánto (puras)
+  validation.ts          sesgo, MAE, RMSE, correlación (puras)
+  daily.ts               error por día y clasificación del cielo (puras)
+  gibs.ts                URLs de teselas de NASA GIBS y disponibilidad de capas (puras)
+  firms.ts               parser del CSV de FIRMS, caja geográfica, filtro por radio (puras)
+  use*.ts                hooks de datos (TanStack Query)
+  App.tsx                diseño y estado
+  EnergyPanel.tsx, HourlyCharts.tsx, ClimatologyPanel.tsx,
+  ValidationPanel.tsx, CloudPanel.tsx, FireLayer.tsx, QuakePanel.tsx, CitySearch.tsx
+```
 
-Decisiones de diseño
-La lógica de cálculo vive en funciones puras, separada de los componentes, y por eso se prueba con Vitest sin red ni React.
-Las peticiones se cancelan con AbortController o con la señal de TanStack Query al cambiar de ciudad.
-Al mover la inclinación se conservan los datos anteriores mientras llegan los nuevos, pero solo si la ciudad es la misma, para no mostrar datos de otro lugar.
-El análisis histórico, que descarga miles de datos horarios, se lanza con un botón y se guarda en caché.
-Próximos pasos
-Mapa de sismos de América con el feed del USGS.
-Comparar el modelo con radiación derivada de satélite.
-Pruebas de componentes con Testing Library.
-Licencias y atribución
+## Decisiones de diseño
 
-Datos meteorológicos de Open-Meteo.com bajo licencia CC BY 4.0, con reanálisis ERA5 (Copernicus / ECMWF). La API gratuita es solo para uso no comercial.
+- **Funciones puras para todas las matemáticas**, separadas de React y cubiertas por pruebas unitarias. Las pruebas detectaron un caso límite real (una serie vacía producía `NaN`).
+- **TanStack Query** para caché, cancelación y deduplicación. Los datos históricos usan `staleTime: Infinity`, porque el pasado no cambia.
+- **Entradas con debounce** (deslizador de inclinación, buscador de ciudades) y `AbortController` para evitar peticiones inútiles.
+- **Mapa cargado bajo demanda**, para que el paquete principal no pague por Leaflet.
+- **Clave de API solo en el servidor.** La función acepta únicamente fuentes permitidas, de 1 a 3 días y un área acotada, así que no puede usarse como proxy abierto contra la cuota de la clave, y nunca reenvía el texto de error del servicio externo.
+- **Etiquetado honesto**: cada comparación dice lo que no es (una medición en tierra, un índice real de cielo despejado) y lo que la muestra puede y no puede sostener.
 
-Licencia del código: elige una (por ejemplo MIT) y añade el archivo LICENSE.
+## Limitaciones
 
+- Los factores de capacidad usan curvas genéricas; un proyecto real necesita datos del equipo y pérdidas del sitio.
+- La comparación modelo vs. satélite cubre 14 días, tres ciudades y una sola estación.
+- El catálogo de USGS no es igual de completo entre países para magnitudes bajas.
+- El plan gratuito de Open-Meteo es no comercial y tiene límite de peticiones.
+- Las imágenes de satélite son una pasada polar por día. Terra dejó de recoger nuevos datos científicos el 1 de diciembre de 2026 y la entrega de datos de Suomi NPP terminó a comienzos de noviembre, por lo que esas capas están limitadas por fecha en la aplicación; se espera retirar Aqua pronto, y por eso NOAA-20/21 van primero.
+- Los conteos de FIRMS son detecciones, no incendios únicos: un mismo fuego visto en dos pasadas cuenta dos veces. Las detecciones térmicas también incluyen quemas agrícolas y fuentes industriales de calor (una comprobación en diciembre cerca de Toronto devolvió un puñado de detecciones de baja potencia que probablemente son industriales y no incendios forestales). La capa es independiente del día de imagen elegido arriba.
+
+## Próximos pasos posibles
+
+- Banda de incertidumbre en la estimación de energía, derivada del error observado entre modelo y satélite.
+- Ventanas de comparación más largas y un índice de cielo despejado propiamente dicho.
+- Alertas operativas sobre el pronóstico horario: caídas bruscas de producción, rachas largas de baja producción, viento por encima del corte del aerogenerador.
+
+## Licencia
+
+MIT. Consulta [LICENSE](LICENSE). Los datos siguen bajo las licencias de sus proveedores (ver arriba).
