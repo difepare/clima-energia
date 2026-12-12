@@ -37,7 +37,6 @@ interface Props {
 }
 
 export function EnergyPanel({ points, solarShare, onSolarShareChange }: Props) {
-
   const data = useMemo<EnergyPoint[]>(() => {
     const share = solarShare / 100;
     return points.map((p) => {
@@ -68,7 +67,7 @@ export function EnergyPanel({ points, solarShare, onSolarShareChange }: Props) {
     return [...map.entries()].map(([day, v]) => ({ day, ...v }));
   }, [data]);
 
-  // En cuántas horas cada fuente supera el 10 % de su capacidad
+  // En cuántas horas cada fuente alcanza al menos el 10 % de su capacidad
   const hoursAbove = useMemo(() => {
     const valid = data.filter(
       (d) => d.solar !== null && d.wind !== null && d.mix !== null,
@@ -115,7 +114,7 @@ export function EnergyPanel({ points, solarShare, onSolarShareChange }: Props) {
         </LineChart>
       </ResponsiveContainer>
 
-      <h3>Horas con producción útil (al menos 10 % de la capacidad; más es mejor)</h3>
+      <h3>Producción diaria (kWh por kW instalado)</h3>
       <table style={{ borderCollapse: "collapse", width: "100%", maxWidth: 480 }}>
         <thead>
           <tr>
@@ -137,17 +136,17 @@ export function EnergyPanel({ points, solarShare, onSolarShareChange }: Props) {
         </tbody>
       </table>
 
-      <h3>Horas casi sin producción (menos del 5 % de capacidad; menos es mejor)</h3>
+      <h3>Horas con producción útil (al menos 10 % de la capacidad; más es mejor)</h3>
       <p>
         Solar: {hoursAbove.solar} de {hoursAbove.total} · Eólica: {hoursAbove.wind} de{" "}
         {hoursAbove.total} · Mezcla: {hoursAbove.mix} de {hoursAbove.total}
       </p>
 
       <p style={{ fontSize: 13, color: "#555" }}>
-       Estimación simplificada: solar con rendimiento global 0.8 sobre la radiación en el plano
-       del panel (con la inclinación elegida; sin sombras ni temperatura); eólica con una curva
-       genérica (arranque 3 m/s, nominal 12 m/s, corte 25 m/s) y viento a 120 m.
-       Es para aprender, no para dimensionar una instalación real.
+        Estimación simplificada: solar con rendimiento global 0.8 sobre la radiación en el plano
+        del panel (con la inclinación elegida; sin sombras ni temperatura); eólica con una curva
+        genérica (arranque 3 m/s, nominal 12 m/s, corte 25 m/s) y viento a 120 m.
+        Es para aprender, no para dimensionar una instalación real.
       </p>
     </section>
   );

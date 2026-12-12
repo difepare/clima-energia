@@ -122,10 +122,26 @@ export function runs<T>(items: T[], pred: (x: T, i: number) => boolean): [number
   return out;
 }
 
+/**
+ * Secuencia sobre la que se buscan rachas: las horas de luz, más las horas de noche que
+ * `breaks` marque como "buenas". De noche la producción solar es cero por definición, así que
+ * una noche sin producción no es noticia y se omite (un mal tiempo de varios días sigue siendo
+ * un solo tramo). Pero una noche que SÍ produce (viento) debe cortar la racha, no atravesarla.
+ */
+function daylightSequence(
+  hours: Hour[],
+  cfg: AlertConfig,
+  breaks: (h: Hour) => boolean,
+): Hour[] {
+  return hours.filter((h) => isDaylight(h, cfg) || breaks(h));
+}
+
 function lowProduction(hours: Hour[], cfg: AlertConfig): OperationalAlert[] {
-  // Solo horas de luz: de noche la producción solar es cero por definición y no es noticia.
-  // Se quita la noche de la secuencia, así un mal tiempo de varios días cuenta como un solo tramo.
-  const day = hours.filter((h) => isDaylight(h, cfg));
+  const day = daylightSequence(
+    hours,
+    cfg,
+    (h) => h.combined !== null && h.combined >= cfg.lowCf,
+  );
   return runs(day, (h) => h.combined !== null && h.combined < cfg.lowCf)
     .filter(([a, b]) => b - a + 1 >= cfg.lowDaylightHours)
     .map(([a, b]) => {
@@ -208,7 +224,7 @@ function windAlerts(hours: Hour[], cfg: AlertConfig): OperationalAlert[] {
 }
 
 function noSunNoWind(hours: Hour[], cfg: AlertConfig): OperationalAlert[] {
-  const day = hours.filter((h) => isDaylight(h, cfg));
+  const day = daylightSequence(hours, cfg, (h) => h.wind !== null && h.wind >= cfg.lowCf);
   return runs(
     day,
     (h) => h.solar !== null && h.wind !== null && h.solar < cfg.lowCf && h.wind < cfg.lowCf,
