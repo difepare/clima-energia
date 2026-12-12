@@ -8,6 +8,7 @@ A React + TypeScript dashboard that turns free, open weather data into renewable
 
 ![Climate & Energy dashboard](docs/captura.png)
 
+
 > Spanish version: [README.md](README.md)
 
 ## What it does

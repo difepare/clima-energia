@@ -10,6 +10,8 @@ import {
   type GibsLayer,
 } from "./gibs";
 import type { City } from "./types";
+import { FireLayer, MAX_FIRES_DRAWN } from "./FireLayer";
+import { FIRE_RADIUS_KM, useFires } from "./useFires";
 
 const card = {
   background: "#fff",
@@ -32,6 +34,10 @@ interface Props {
 
 export function CloudPanel({ city, date, onDateChange }: Props) {
   const [layerId, setLayerId] = useState<string>(GIBS_LAYERS[0].id);
+  const [showFires, setShowFires] = useState(false);
+  const [fireDays, setFireDays] = useState(2);
+  const fireData = useFires(city.latitude, city.longitude, showFires, fireDays);
+
   const layer = GIBS_LAYERS.find((l) => l.id === layerId) ?? GIBS_LAYERS[0];
   const day = date !== null && isIsoDate(date) ? date : YESTERDAY;
   const available = isLayerAvailable(layer, day);
@@ -67,6 +73,38 @@ export function CloudPanel({ city, date, onDateChange }: Props) {
         </p>
       )}
 
+      <div
+        style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", margin: "8px 0" }}
+      >
+        <label>
+          <input
+            type="checkbox"
+            checked={showFires}
+            onChange={(e) => setShowFires(e.target.checked)}
+          />{" "}
+          Mostrar focos de calor (VIIRS)
+        </label>
+        {showFires && (
+          <label>
+            Últimos{" "}
+            <select value={fireDays} onChange={(e) => setFireDays(Number(e.target.value))}>
+              <option value={1}>1 día UTC (solo hoy)</option>
+              <option value={2}>2 días UTC</option>
+              <option value={3}>3 días UTC</option>
+            </select>
+          </label>
+        )}
+        {showFires && fireData.loading && <span>Consultando FIRMS…</span>}
+        {showFires && fireData.error && <span role="alert">No se pudieron cargar los focos.</span>}
+        {showFires && !fireData.loading && !fireData.error && (
+          <strong>
+            {fireData.fires.length} focos a menos de {FIRE_RADIUS_KM} km
+            {fireData.fires.length > MAX_FIRES_DRAWN &&
+              ` (mostrando los ${MAX_FIRES_DRAWN} más intensos)`}
+          </strong>
+        )}
+      </div>
+
       <MapContainer
         key={`${city.latitude},${city.longitude}`}
         center={[city.latitude, city.longitude]}
@@ -88,6 +126,14 @@ export function CloudPanel({ city, date, onDateChange }: Props) {
           radius={6}
           pathOptions={{ color: "#dc2626", weight: 2, fillOpacity: 0.3 }}
         />
+        {showFires && !fireData.error && (
+          <FireLayer
+            lat={city.latitude}
+            lon={city.longitude}
+            radiusKm={FIRE_RADIUS_KM}
+            fires={fireData.fires}
+          />
+        )}
       </MapContainer>
 
       <p style={{ fontSize: 13, color: "#555" }}>
@@ -96,6 +142,12 @@ export function CloudPanel({ city, date, onDateChange }: Props) {
         pasadas o noche polar. El día se interpreta en UTC; la tabla de error usa la fecha local de
         la ciudad. Terra y Suomi NPP ya no reciben datos nuevos, y Aqua se apagará en los próximos
         meses.
+      </p>
+
+      <p style={{ fontSize: 13, color: "#555" }}>
+        Los focos son detecciones de calor de VIIRS (NOAA-20), casi en tiempo real, de los últimos
+        días UTC. No siempre son incendios forestales: también pueden ser quemas agrícolas o
+        antorchas industriales. Son independientes del día de imagen que elijas arriba.
       </p>
     </section>
   );
