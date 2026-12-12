@@ -121,6 +121,28 @@ describe("detectAlerts: baja producción", () => {
     expect(kinds(detectAlerts(series(1, gap)))).not.toContain("BAJA_PRODUCCION");
   });
 
+  it("una noche con viento entre dos días en calma parte el episodio en dos", () => {
+    // Mezcla eólica: de noche el viento produce bien, así que no hubo 16 horas seguidas de baja producción.
+    const f = (_: number, h: number): Partial<Sample> => ({ gti: 0, wind: isDay(h) ? 5 : 40 });
+    const a = detectAlerts(series(2, f), undefined, { mix: 0 }).filter(
+      (x) => x.kind === "BAJA_PRODUCCION",
+    );
+    expect(a).toHaveLength(2);
+    expect(a[0].hours).toBe(8);
+    expect(a[0].severity).toBe(2);
+    expect(a[1].hours).toBe(8);
+  });
+
+  it("una noche en calma no parte el episodio (mezcla eólica)", () => {
+    const f = (): Partial<Sample> => ({ gti: 0, wind: 5 });
+    const a = detectAlerts(series(2, f), undefined, { mix: 0 }).filter(
+      (x) => x.kind === "BAJA_PRODUCCION",
+    );
+    expect(a).toHaveLength(1);
+    expect(a[0].hours).toBe(16);
+    expect(a[0].severity).toBe(3);
+  });
+
   it("`fromTime` descarta el pasado", () => {
     const pts = series(2, (d, h) => (d === 0 ? dull(0, h) : good(0, h)));
     expect(detectAlerts(pts, "2026-12-13T00:00")).toEqual([]);
@@ -190,6 +212,14 @@ describe("detectAlerts: sin sol ni viento", () => {
     expect(a).toHaveLength(1);
     expect(a[0].hours).toBe(4);
     expect(a[0].severity).toBe(3);
+  });
+
+  it("una noche ventosa entre dos días sin sol ni viento parte el episodio", () => {
+    const f = (_: number, h: number): Partial<Sample> =>
+      isDay(h) ? { gti: 20, wind: 5 } : { gti: 0, wind: 40 };
+    const a = detectAlerts(series(2, f)).filter((x) => x.kind === "SIN_SOL_NI_VIENTO");
+    expect(a).toHaveLength(2);
+    expect(a[0].hours).toBe(8);
   });
 
   it("no existe con mezcla pura: solo hay una fuente", () => {
