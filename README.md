@@ -105,7 +105,7 @@ La clave no lleva el prefijo `VITE_` a propósito, para que nunca llegue al cód
 
 ```bash
 npm run lint       # ESLint (incluye las reglas de react-hooks)
-npm run test:run   # 65 pruebas unitarias
+npm run test:run   # pruebas unitarias
 npm run build      # comprobación de tipos + build de producción
 ```
 
