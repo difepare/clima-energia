@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -30,8 +30,13 @@ const card = {
   boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
 } as const;
 
-export function EnergyPanel({ points }: { points: HourlyPoint[] }) {
-  const [solarShare, setSolarShare] = useState(50);
+interface Props {
+  points: HourlyPoint[];
+  solarShare: number;
+  onSolarShareChange: (value: number) => void;
+}
+
+export function EnergyPanel({ points, solarShare, onSolarShareChange }: Props) {
 
   const data = useMemo<EnergyPoint[]>(() => {
     const share = solarShare / 100;
@@ -92,7 +97,7 @@ export function EnergyPanel({ points }: { points: HourlyPoint[] }) {
           max={100}
           step={5}
           value={solarShare}
-          onChange={(e) => setSolarShare(Number(e.target.value))}
+          onChange={(e) => onSolarShareChange(Number(e.target.value))}
           style={{ display: "block", width: "100%", maxWidth: 360 }}
         />
       </label>
@@ -110,7 +115,7 @@ export function EnergyPanel({ points }: { points: HourlyPoint[] }) {
         </LineChart>
       </ResponsiveContainer>
 
-      <h3>Producción diaria (kWh por kW instalado)</h3>
+      <h3>Horas con producción útil (al menos 10 % de la capacidad; más es mejor)</h3>
       <table style={{ borderCollapse: "collapse", width: "100%", maxWidth: 480 }}>
         <thead>
           <tr>
@@ -139,10 +144,10 @@ export function EnergyPanel({ points }: { points: HourlyPoint[] }) {
       </p>
 
       <p style={{ fontSize: 13, color: "#555" }}>
-        Estimación simplificada: solar con rendimiento global 0.8 sobre la radiación
-        horizontal (sin inclinación, sombras ni temperatura); eólica con una curva
-        genérica (arranque 3 m/s, nominal 12 m/s, corte 25 m/s) y viento a 120 m.
-        Es para aprender, no para dimensionar una instalación real.
+       Estimación simplificada: solar con rendimiento global 0.8 sobre la radiación en el plano
+       del panel (con la inclinación elegida; sin sombras ni temperatura); eólica con una curva
+       genérica (arranque 3 m/s, nominal 12 m/s, corte 25 m/s) y viento a 120 m.
+       Es para aprender, no para dimensionar una instalación real.
       </p>
     </section>
   );

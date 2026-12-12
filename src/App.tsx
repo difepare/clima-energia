@@ -8,7 +8,7 @@ import { useDebouncedValue } from "./useDebouncedValue";
 import type { City } from "./types";
 import { ClimatologyPanel } from "./ClimatologyPanel";
 import { ValidationPanel } from "./ValidationPanel";
-
+import { AlertsPanel } from "./AlertsPanel";
 // Los mapas se cargan bajo demanda (code-splitting): Leaflet no pesa en la carga inicial.
 const CloudPanel = lazy(() => import("./CloudPanel").then((m) => ({ default: m.CloudPanel })));
 const QuakePanel = lazy(() => import("./QuakePanel").then((m) => ({ default: m.QuakePanel })));
@@ -51,8 +51,10 @@ export default function App() {
   const tilt = customTilt ?? Math.min(Math.round(Math.abs(city.latitude)), 90);
   const debouncedTilt = useDebouncedValue(tilt, 400);
 
-  // 3) Día elegido en la tabla de error, para mostrar sus nubes en el mapa de NASA
+  // 3a) Día elegido en la tabla de error, para mostrar sus nubes en el mapa de NASA
   const [cloudDate, setCloudDate] = useState<string | null>(null);
+  // 3b) Mezcla solar/eólica: la comparten el panel de energía y las alertas
+  const [solarShare, setSolarShare] = useState(50);
 
   // 4) Datos (cada hook, una sola vez)
   const current = useCurrentWeather(city);
@@ -125,7 +127,20 @@ export default function App() {
         />
       </label>
 
-      {!hourly.loading && <EnergyPanel points={hourly.points} />}
+      {!hourly.loading && (
+  <EnergyPanel
+    points={hourly.points}
+    solarShare={solarShare}
+    onSolarShareChange={setSolarShare}
+  />
+)}
+{!hourly.loading && (
+  <AlertsPanel
+    points={hourly.points}
+    solarShare={solarShare}
+    now={current.data?.current.time ?? null}
+  />
+)}
 
       <ClimatologyPanel
         key={`${city.latitude},${city.longitude},${debouncedTilt}`}
